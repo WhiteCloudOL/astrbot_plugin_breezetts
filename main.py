@@ -29,7 +29,7 @@ class BreezeTTS(Star):
 
     def __init__(self, context: Context, config: AstrBotConfig):
         super().__init__(context)
-        self.logger = getattr(self, "logger", logger)
+        self.logger = logger
         self.config = config
         self.service = BreezeService(
             config, StarTools.get_data_dir(PLUGIN_NAME), self.logger, context

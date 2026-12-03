@@ -3,7 +3,6 @@
 import copy
 import io
 import json
-import logging
 import wave
 
 import pytest
@@ -274,18 +273,16 @@ def test_cloud_delivery_format_combinations(config, output_format, delivery):
 
 @pytest.mark.parametrize("output_format", ["flac", "wav_24000"])
 async def test_legacy_stream_settings_can_open_workbench(
-    config, tmp_path, output_format, caplog
+    config, tmp_path, output_format, test_logger, log_messages
 ):
     config["cloud"].update(delivery="stream", output_format=output_format)
-    instance = BreezeService(
-        config, tmp_path / "audio", logging.getLogger("breeze-tests")
-    )
+    instance = BreezeService(config, tmp_path / "audio", test_logger)
     try:
         await instance.start()
         snapshot = await instance.state()
         assert snapshot["config"]["cloud"]["output_format"] == "wav"
         assert snapshot["config"]["cloud"]["delivery"] == "stream"
-        assert "Legacy cloud stream format" in caplog.text
+        assert any("Legacy cloud stream format" in line for line in log_messages())
         assert not hasattr(config, "saved")
     finally:
         await instance.close()

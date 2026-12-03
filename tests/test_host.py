@@ -70,6 +70,7 @@ async def loaded_plugin(tmp_path, monkeypatch):
 
 
 async def test_load_reload_and_resources(loaded_plugin):
+    from astrbot.api import logger
     from astrbot.core.provider.register import llm_tools
     from astrbot.dashboard.services.plugin_page_service import PluginPageService
 
@@ -85,6 +86,10 @@ async def test_load_reload_and_resources(loaded_plugin):
     assert tools[0].parameters["properties"]["instruction"]["type"] == "string"
     assert "instruction" not in tools[0].parameters.get("required", [])
     first = metadata.star_cls
+    assert first.logger is logger
+    assert first.service.logger is logger
+    assert first.service.client.logger is logger
+    assert first.speech.logger is logger
     session = first.service.client.session
     ok, error = await manager.reload(metadata.name)
     assert ok, error

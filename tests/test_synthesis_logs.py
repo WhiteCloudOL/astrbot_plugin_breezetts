@@ -1,7 +1,6 @@
 """Verify synthesis diagnostics retain dialogue and redact credentials."""
 
 import asyncio
-import logging
 import re
 
 import pytest
@@ -12,9 +11,8 @@ from breezetts_test.settings import BreezeError
 
 @pytest.mark.parametrize("backend", ["local", "cloud"])
 async def test_synthesis_logs_original_payload_and_correlated_result(
-    service, config, server, wav_audio, caplog, backend
+    service, config, server, wav_audio, log_messages, backend
 ):
-    caplog.set_level(logging.INFO)
     config["behavior"]["dynamic_tone"] = True
     config["backend"] = backend
     config["local"].update(mode="plain", random_seed=False, seed=42)
@@ -32,7 +30,8 @@ async def test_synthesis_logs_original_payload_and_correlated_result(
 
     config[backend]["base_url"] = await server(upstream)
     result = await service.synthesize("[语气:轻快]尾音不要丢。")
-    messages = [r.getMessage() for r in caplog.records]
+    messages = log_messages()
+    logs = "\n".join(messages)
     start = next(m for m in messages if m.startswith("Breeze synthesis started"))
     synthesis_id = re.search(r"synthesis_id=([0-9a-f]+)", start)[1]
     assert "[语气:轻快]尾音不要丢。" in start
@@ -44,21 +43,15 @@ async def test_synthesis_logs_original_payload_and_correlated_result(
     payload = next(m for m in messages if m.startswith(marker))
     assert "尾音不要丢。" in payload and "轻快" in payload
     assert f"request_id={synthesis_id}." in payload
-    assert (
-        "Breeze HTTP request" in caplog.text and "Breeze HTTP response" in caplog.text
-    )
-    assert result["id"] in caplog.text and "Breeze synthesis completed" in caplog.text
-    assert (
-        "must-not-log-this-key" not in caplog.text
-        and "Authorization" not in caplog.text
-    )
+    assert "Breeze HTTP request" in logs and "Breeze HTTP response" in logs
+    assert result["id"] in logs and "Breeze synthesis completed" in logs
+    assert "must-not-log-this-key" not in logs and "Authorization" not in logs
     assert SYNTHESIS_ID.get() == ""
 
 
 async def test_failed_synthesis_logs_safe_correlated_error(
-    service, config, server, caplog
+    service, config, server, log_messages
 ):
-    caplog.set_level(logging.INFO)
     config["local"].update(mode="plain", api_key="secret-request-key")
 
     async def upstream(request):
@@ -67,22 +60,17 @@ async def test_failed_synthesis_logs_safe_correlated_error(
     config["local"]["base_url"] = await server(upstream)
     with pytest.raises(BreezeError):
         await service.synthesize("请记录失败的原文。")
-    assert "请记录失败的原文。" in caplog.text
-    assert "Breeze HTTP request failed" in caplog.text
-    assert (
-        "Breeze synthesis failed" in caplog.text and "upstream_http_403" in caplog.text
-    )
-    assert (
-        "secret-request-key" not in caplog.text
-        and "secret-upstream-body" not in caplog.text
-    )
+    logs = "\n".join(log_messages())
+    assert "请记录失败的原文。" in logs
+    assert "Breeze HTTP request failed" in logs
+    assert "Breeze synthesis failed" in logs and "upstream_http_403" in logs
+    assert "secret-request-key" not in logs and "secret-upstream-body" not in logs
     assert SYNTHESIS_ID.get() == ""
 
 
 async def test_concurrent_synthesis_keeps_request_ids_separate(
-    service, config, server, caplog
+    service, config, server, log_messages
 ):
-    caplog.set_level(logging.INFO)
     config["local"]["mode"] = "plain"
 
     async def upstream(request):
@@ -90,17 +78,10 @@ async def test_concurrent_synthesis_keeps_request_ids_separate(
 
     config["local"]["base_url"] = await server(upstream)
     await asyncio.gather(service.synthesize("第一条。"), service.synthesize("第二条。"))
-    starts = [
-        r.getMessage()
-        for r in caplog.records
-        if r.getMessage().startswith("Breeze synthesis started")
-    ]
+    messages = log_messages()
+    starts = [m for m in messages if m.startswith("Breeze synthesis started")]
     parents = {re.search(r"synthesis_id=([0-9a-f]+)", m)[1] for m in starts}
-    requests = [
-        r.getMessage()
-        for r in caplog.records
-        if r.getMessage().startswith("Breeze C++ synthesis payload")
-    ]
+    requests = [m for m in messages if m.startswith("Breeze C++ synthesis payload")]
     assert len(parents) == 2 and len(requests) == 2
     assert all(
         sum(f"request_id={parent}." in m for m in requests) == 1 for parent in parents

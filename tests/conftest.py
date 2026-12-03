@@ -3,12 +3,12 @@
 import copy
 import importlib.util
 import io
-import logging
 import os
 import sys
 import tempfile
 import wave
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from aiohttp import web
@@ -28,6 +28,7 @@ module = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = module
 spec.loader.exec_module(module)
 
+from breezetts_test.client import BreezeClient  # noqa: E402
 from breezetts_test.service import BreezeService  # noqa: E402
 from breezetts_test.settings import DEFAULTS  # noqa: E402
 
@@ -104,10 +105,29 @@ async def server():
 
 
 @pytest.fixture
-async def service(config, tmp_path):
-    instance = BreezeService(
-        config, tmp_path / "audio", logging.getLogger("breeze-tests")
-    )
+def test_logger():
+    return Mock(spec_set=["debug", "info", "warning", "error"])
+
+
+@pytest.fixture
+def log_messages(test_logger):
+    def messages():
+        return [
+            message % tuple(args) if args else message
+            for _, (message, *args), _ in test_logger.method_calls
+        ]
+
+    return messages
+
+
+@pytest.fixture
+def client(test_logger):
+    return BreezeClient(test_logger)
+
+
+@pytest.fixture
+async def service(config, tmp_path, test_logger):
+    instance = BreezeService(config, tmp_path / "audio", test_logger)
     await instance.start()
     yield instance
     await instance.close()

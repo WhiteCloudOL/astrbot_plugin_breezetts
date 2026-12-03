@@ -1,7 +1,6 @@
 """Opt-in model integration tests; credentials stay in environment variables."""
 
 import io
-import logging
 import os
 import wave
 from pathlib import Path
@@ -15,7 +14,7 @@ from breezetts_test.settings import BreezeError
     not os.environ.get("BREEZE_LIVE_LOCAL_URL"),
     reason="Set BREEZE_LIVE_LOCAL_URL to run a real local model test",
 )
-async def test_live_local_model(config, tmp_path):
+async def test_live_local_model(config, tmp_path, test_logger):
     key = os.environ.get("BREEZE_LIVE_LOCAL_KEY", "")
     key_file = os.environ.get("BREEZE_LIVE_LOCAL_KEY_FILE")
     if key_file:
@@ -23,9 +22,7 @@ async def test_live_local_model(config, tmp_path):
     config["local"].update(
         base_url=os.environ["BREEZE_LIVE_LOCAL_URL"], api_key=key, mode="plain"
     )
-    service = BreezeService(
-        config, tmp_path / "live-audio", logging.getLogger("breeze-live")
-    )
+    service = BreezeService(config, tmp_path / "live-audio", test_logger)
     try:
         await service.start()
         health = await service.connection()
