@@ -1,4 +1,4 @@
-<img src="logo.webp" alt="BreezeTTS" width="88" height="88">
+<img src="logo.png" alt="BreezeTTS" width="88" height="88">
 
 # BreezeTTS for AstrBot
 
