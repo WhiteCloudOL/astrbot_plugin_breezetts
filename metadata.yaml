@@ -7,7 +7,7 @@ desc: >-
 version: v1.7.2
 author: 清蒸云鸭
 repo: https://github.com/WhiteCloudOL/astrbot_plugin_breezetts
-logo: logo.webp
+logo: logo.png
 license: AGPL-3.0
 category: media
 tags:

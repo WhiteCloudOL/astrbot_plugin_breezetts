@@ -76,6 +76,9 @@ async def test_load_reload_and_resources(loaded_plugin):
 
     manager, context, metadata = loaded_plugin
     assert metadata.author == "清蒸云鸭"
+    assert metadata.logo_path
+    assert Path(metadata.logo_path).name == "logo.png"
+    assert Path(metadata.logo_path).is_file()
     pages = await PluginPageService(manager).discover_plugin_pages(metadata)
     assert [page.name for page in pages] == ["studio"]
     tools = [tool for tool in llm_tools.func_list if tool.name == "breeze_tts"]
