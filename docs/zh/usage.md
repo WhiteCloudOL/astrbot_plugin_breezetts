@@ -10,7 +10,7 @@
 
 在 AstrBot 插件详情中打开 BreezeTTS 工作台，使用顶部或侧边导航进入合成试听、音色管理和连接设置
 
-![自适应语调前置设置确认弹窗](../images/adaptive-tone-dialog.png)
+![自适应语调前置设置确认弹窗](../images/adaptive-tone-dialog.webp)
 
 更新插件后，在插件管理中重载 BreezeTTS，再刷新工作台
 
@@ -28,7 +28,7 @@
 
 在音色页上传参考录音，填写完整准确的文字稿，再点击卡片上的“设为当前音色”。当前音色会有独立标识，卡片中的“试听、下载、编辑信息”成组展示，删除操作位于卡片底部
 
-![本地音色页](../images/voices-local-desktop.png)
+![本地音色页](../images/voices-local-desktop.webp)
 
 ## 官方账号音色
 
@@ -38,7 +38,7 @@
 
 创建克隆音色时，使用“上传克隆录音”选择录音，再填写名称和语言。声音设计使用文字描述与试听文本。生成预览后先试听，再保存到官方账号
 
-![官方音色手机页](../images/voices-official-mobile.png)
+![官方音色手机页](../images/voices-official-mobile.webp)
 
 ## 密钥与开关
 
@@ -54,7 +54,7 @@ INFO 日志记录合成原文、实际分段和语气参数，并通过 `synthes
 
 私聊与群聊可分别选择“跟随默认概率”或“单独设置概率”。会话语音最小间隔默认 90 秒，随机语音与 LLM 工具共享该会话的间隔，同轮片段可连续发送；设为 0 秒可关闭间隔
 
-![手机聊天与运行设置](../images/settings-mobile.png)
+![手机聊天与运行设置](../images/settings-mobile.webp)
 
 原“自动语音回复”现为“随机语音”，“允许 LLM 语音工具”现为“LLM 自主语音”，配置入口仍为“聊天与运行”
 
@@ -74,7 +74,7 @@ API 成品与预览可设置保留数量和总容量，默认 50 条 / 256 MiB�
 
 聊天语音统一准备为 WAV，末尾安静区不足 400 毫秒时补足缓冲。开启整数秒输出后，再将总时长向上补齐到整数秒，可能额外补入不足一秒的静音；关闭后不做整数秒对齐。已有停顿计入缓冲，不裁剪或覆盖原始采样。工作台单段合成仍保留所选输出格式。修改开关后点击“保存配置”生效。
 
-![输出整数秒语音与 SnowLuma 提醒](../images/integer-second-audio-desktop.png)
+![输出整数秒语音与 SnowLuma 提醒](../images/integer-second-audio-desktop.webp)
 
 原“语音提示词（可编辑）”折叠区改为“编辑聊天语音提示词”和“编辑概率语音自适应提示词”两个弹窗入口。弹窗包含完整模板，点击变量按钮会在光标处插入 `{变量名}`，也可替换选中文字。每个变量均附说明：`{platform_name}` 为平台名称，`{platform_rules}` 为平台约束，`{audio_tags}` 为生效的标签表，`{style_values}` 为情绪允许值，`{control_syntax}` 为控制语法，`{user_message}` 为本轮消息的引用；概率自适应另有 `{passage}`（待朗读台词）和 `{output_protocol}`（JSON 输出与原文保留规则）。不在模板后隐藏追加提示。
 
@@ -82,19 +82,19 @@ API 成品与预览可设置保留数量和总容量，默认 50 条 / 256 MiB�
 
 “应用到草稿”后点击工作台“保存配置”才会生效；取消或 Esc 放弃本次弹窗编辑。恢复默认模板也需应用并保存。变量只替换一次，普通 JSON 花括号不需转义。
 
-![完整提示词和插入变量](../images/prompt-editor-desktop.png)
+![完整提示词和插入变量](../images/prompt-editor-desktop.webp)
 
-![手机提示词弹窗](../images/prompt-editor-mobile.png)
+![手机提示词弹窗](../images/prompt-editor-mobile.webp)
 
-![Breeze 控制参考表弹窗](../images/expression-dialog-desktop.png)
+![Breeze 控制参考表弹窗](../images/expression-dialog-desktop.webp)
 
-![手机控制参考表弹窗](../images/expression-dialog-mobile.png)
+![手机控制参考表弹窗](../images/expression-dialog-mobile.webp)
 
 ## 播放与手机布局
 
 PC 中播放器位于合成区右侧，手机中位于输入区下方。播放器展示音频名称、时长和当前状态，支持载入重试和下载
 
-![手机合成页](../images/studio-mobile.png)
+![手机合成页](../images/studio-mobile.webp)
 
 完整功能、配置参数和聊天用法见[README](../../README.md)
 
@@ -102,7 +102,7 @@ PC 中播放器位于合成区右侧，手机中位于输入区下方。播放�
 
 入口位置保持不变。连接设置中的“流式接收”仅提供 `pcm`、`mp3`、`wav`；从其他格式切换时会改为 `wav` 并明确提示，保存后生效。同步和后台任务仍提供全部格式。
 
-![官方输出格式与交付限制](../images/settings-cloud-formats.png)
+![官方输出格式与交付限制](../images/settings-cloud-formats.webp)
 
 CosyVoice 的 `v3-plus` 自定义音色不支持指令；`v3-flash`、`v3.5-plus/flash` 自定义音色支持自由指令。系统音色按官方表单独识别固定情感，手动协议不能绕过能力校验。整体与局部指令合并后上限为 100 加权字符：汉字计 2（含简繁、日文及韩文汉字），其他字符计 1，换行与固定句式也计入。控制表和提示词弹窗会显示该规则。
 
@@ -137,18 +137,18 @@ CosyVoice 的 `v3-plus` 自定义音色不支持指令；`v3-flash`、`v3.5-plus
 
 通过 WhiteCloudOL fork 的鉴权直连 API 可以同步 New API 用户上传的音色。选择列表中的音色，或粘贴服务端返回的完整 ID。不同账户的同名音色会各自显示，保存后可用于合成和语音转换。
 
-![C++ 服务端音色库](../images/voices-cpp-desktop.png)
-![手机服务端音色库](../images/voices-cpp-mobile.png)
-![注册与编辑音色弹窗](../images/server-voice-dialog-desktop.png)
-![手机音色弹窗](../images/server-voice-dialog-mobile.png)
+![C++ 服务端音色库](../images/voices-cpp-desktop.webp)
+![手机服务端音色库](../images/voices-cpp-mobile.webp)
+![注册与编辑音色弹窗](../images/server-voice-dialog-desktop.webp)
+![手机音色弹窗](../images/server-voice-dialog-mobile.webp)
 
 设置中的 C++ 参数仅发送给 C++ 服务端：Temperature、Top K、Top P、重复惩罚为 0 时跟随模型默认值；分段字符数 -1 跟随服务端，0 禁用分段；最大帧数 0 跟随服务端，约每秒 12.5 帧。长文本建议保留分段。工作台单段可选择 PCM、WAV、MP3；WAV/MP3 使用 JSON 音频接口，参考录音会自动注册为内存缓存，MP3 编码器不可用时接受实际的 WAV 回退。流式 WAV 长度头在完整接收后修正。聊天与多段语调始终使用无损 PCM/WAV，不改变所保存的输出选项。
 
-![C++ 连接与参数](../images/settings-cpp-desktop.png)
+![C++ 连接与参数](../images/settings-cpp-desktop.webp)
 
 “合成试听”入口新增 **语音转换（C++）**。源录音可直接上传，支持原有 WAV、MP3、FLAC、OGG 输入并规范化为 WAV；目标为服务端音色 ID，或配有准确文字稿的参考录音。源稿可留空，填写正确源稿可改善转换效果。可独立设置 Temperature、Top K、CFG、种子及保留声学码本数；普通说话使用 0，演唱可尝试 1–2。结果存入“最近生成”，支持试听与下载，不自动修改聊天音色。
 
-![语音转换](../images/conversion-cpp-desktop.png)
-![手机语音转换](../images/conversion-cpp-mobile.png)
+![语音转换](../images/conversion-cpp-desktop.webp)
+![手机语音转换](../images/conversion-cpp-mobile.webp)
 
 合成、注册音色和转换都通过任务队列执行，页面可轮询并取消。取消会关闭本次请求连接；fork 会释放断开的等待位置，正在生成的请求何时停止由服务端决定。超时需覆盖插件排队、服务端排队与生成时间；服务繁忙或失败时不自动重发。此次不包含 WebSocket 增量文本、实时打断或语音通话。

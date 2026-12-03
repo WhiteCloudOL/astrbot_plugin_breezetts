@@ -1,4 +1,4 @@
-<img src="logo.png" alt="BreezeTTS" width="88" height="88">
+<img src="logo.webp" alt="BreezeTTS" width="88" height="88">
 
 # BreezeTTS for AstrBot
 
@@ -6,7 +6,7 @@
 
 许可证：[AGPL-3.0](LICENSE)
 
-![BreezeTTS 工作台](docs/images/studio-desktop.png)
+![BreezeTTS 工作台](docs/images/studio-desktop.webp)
 
 ## 主要功能
 
@@ -62,9 +62,9 @@ https://github.com/WhiteCloudOL/astrbot_plugin_breezetts
 - **语音转换**：在“合成试听 → 语音转换（C++）”中选择源录音和目标音色即可转换。普通说话建议将“保留声学码本数”设为 `0`，演唱场景可尝试 `1–2`。
 - **插件参考录音**：支持上传 WAV、MP3、FLAC 或 OGG（上限 20 MiB、时长 0.1–120 秒），填写名称与文字稿后即可用于本地参考、服务端注册或官方克隆。
 
-![C++ 服务与参数](docs/images/settings-cpp-desktop.png)
-![服务端音色库](docs/images/voices-cpp-desktop.png)
-![手机端语音转换](docs/images/conversion-cpp-mobile.png)
+![C++ 服务与参数](docs/images/settings-cpp-desktop.webp)
+![服务端音色库](docs/images/voices-cpp-desktop.webp)
+![手机端语音转换](docs/images/conversion-cpp-mobile.webp)
 
 ### 2. BreezeBlue 官方 API
 
@@ -97,7 +97,7 @@ https://github.com/WhiteCloudOL/astrbot_plugin_breezetts
 
 > 可通过 **连接与设置 → 编辑平台控制表** 自定义不同平台的推荐示例或允许情绪值；Breeze 平台的控制表仅作推荐参考，LLM 可自由发挥表外描述。
 
-![Breeze 控制参考表弹窗](docs/images/expression-dialog-desktop.png)
+![Breeze 控制参考表弹窗](docs/images/expression-dialog-desktop.webp)
 
 ---
 
@@ -133,7 +133,7 @@ https://github.com/WhiteCloudOL/astrbot_plugin_breezetts
 - **概率语音 LLM 语调自适应**：同时开启“随机语音”“启用动态语调”与本项，并选择用于判断语气的聊天模型后，插件会在随机命中语音时自动为台词匹配合适的语气或音频标签（纯自然朗读时也可以不加任何标签）。
 - **自定义提示词**：点击“编辑聊天语音提示词 / 编辑概率语音自适应提示词”即可查看完整模板，并通过按钮一键插入 `{platform_name}`、`{platform_rules}`、`{audio_tags}`、`{control_syntax}`、`{output_protocol}` 等运行时变量。
 
-![完整提示词与变量插入](docs/images/prompt-editor-desktop.png)
+![完整提示词与变量插入](docs/images/prompt-editor-desktop.webp)
 
 ---
 
