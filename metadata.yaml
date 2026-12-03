@@ -4,7 +4,7 @@ short_desc: 支持动态语调和音色管理的语音合成插件。
 desc: >-
   接入 BreezeBlue 官方服务、本地 Breeze-TTS-2.cpp 及 AstrBot TTS 提供商。
   可通过聊天命令、LLM 工具或概率触发发送语音，并在工作台管理音色、试听合成、编辑语气提示词。
-version: v1.7.1
+version: v1.7.2
 author: 清蒸云鸭
 repo: https://github.com/WhiteCloudOL/astrbot_plugin_breezetts
 logo: logo.png
