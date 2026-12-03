@@ -7,7 +7,6 @@ from unittest.mock import MagicMock
 
 import pytest
 from aiohttp import web
-from breezetts_test.client import BreezeClient
 from breezetts_test.settings import BreezeError, api_root, validate_config
 from breezetts_test.storage import AudioStore, playable_audio
 
@@ -125,7 +124,7 @@ def test_malformed_audio_container_is_rejected(data, fmt):
 
 
 async def test_completed_audio_survives_cleanup_failure(
-    service, config, server, monkeypatch, caplog
+    service, config, server, monkeypatch, log_messages
 ):
     async def handle(_request):
         return web.Response(body=b"\0\0" * 100, content_type="audio/pcm")
@@ -138,14 +137,13 @@ async def test_completed_audio_survives_cleanup_failure(
     )
     item = await service.synthesize("测试")
     assert service.store.path(item["id"]).exists()
-    assert "cleanup failed" in caplog.text and "private-key-test" not in caplog.text
+    logs = "\n".join(log_messages())
+    assert "cleanup failed" in logs and "private-key-test" not in logs
 
 
 async def test_failed_job_logs_original_text_and_safe_error(
-    service, config, server, caplog
+    service, config, server, log_messages
 ):
-    caplog.set_level("INFO")
-
     async def handle(_request):
         return web.Response(status=401, text="private-key-test")
 
@@ -156,14 +154,14 @@ async def test_failed_job_logs_original_text_and_safe_error(
     task = service.tasks[job["id"]]
     await task
     assert service.jobs[job["id"]]["status"] == "failed"
-    assert "upstream_http_401" in caplog.text
-    assert "private-key-test" not in caplog.text
-    assert "private-input-text" in caplog.text
+    logs = "\n".join(log_messages())
+    assert "upstream_http_401" in logs
+    assert "private-key-test" not in logs
+    assert "private-input-text" in logs
     assert "private-key-test" not in json.dumps(service.jobs)
 
 
-async def test_closed_client_cannot_reopen():
-    client = BreezeClient()
+async def test_closed_client_cannot_reopen(client):
     await client.start()
     await client.close()
     with pytest.raises(BreezeError):
@@ -224,7 +222,7 @@ async def test_clone_preview_identity_survives_audition_failure(
 
 
 async def test_persistence_failure_keeps_saved_config(
-    service, config, monkeypatch, caplog
+    service, config, monkeypatch, log_messages
 ):
     original = copy.deepcopy(dict(config))
     draft = copy.deepcopy(original)
@@ -235,15 +233,13 @@ async def test_persistence_failure_keeps_saved_config(
     with pytest.raises(BreezeError) as error:
         await service.save_settings(draft, [])
     assert dict(config) == original
-    assert (
-        "private-key-test" not in str(error.value)
-        and "private-key-test" not in caplog.text
-    )
+    assert "private-key-test" not in str(
+        error.value
+    ) and "private-key-test" not in "\n".join(log_messages())
 
 
-async def test_default_server_voice_requires_an_id(config):
+async def test_default_server_voice_requires_an_id(config, client):
     assert config["local"]["mode"] == "voice"
-    client = BreezeClient()
     with pytest.raises(BreezeError, match="服务端音色"):
         await client.synthesize(config, "测试")
     assert client.session is None

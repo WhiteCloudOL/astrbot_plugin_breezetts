@@ -70,6 +70,7 @@ async def loaded_plugin(tmp_path, monkeypatch):
 
 
 async def test_load_reload_and_resources(loaded_plugin):
+    from astrbot.api import logger
     from astrbot.core.provider.register import llm_tools
     from astrbot.dashboard.services.plugin_page_service import PluginPageService
 
@@ -85,6 +86,10 @@ async def test_load_reload_and_resources(loaded_plugin):
     assert tools[0].parameters["properties"]["instruction"]["type"] == "string"
     assert "instruction" not in tools[0].parameters.get("required", [])
     first = metadata.star_cls
+    assert first.logger is logger
+    assert first.service.logger is logger
+    assert first.service.client.logger is logger
+    assert first.speech.logger is logger
     session = first.service.client.session
     ok, error = await manager.reload(metadata.name)
     assert ok, error
@@ -672,7 +677,25 @@ async def test_browser_workbench(host_http, loaded_plugin, server, wav_audio, tm
             await frame.locator("#reference-text").fill(
                 "你好，这是参考录音的完整文字稿。"
             )
-            await frame.get_by_role("button", name="保存录音信息").click()
+            refresh_requested = asyncio.Event()
+            allow_refresh = asyncio.Event()
+
+            async def hold_reference_refresh(route):
+                refresh_requested.set()
+                await allow_refresh.wait()
+                await route.continue_()
+
+            await page.route("**/state", hold_reference_refresh, times=1)
+            try:
+                await frame.get_by_role("button", name="保存录音信息").click()
+                await asyncio.wait_for(refresh_requested.wait(), timeout=10)
+                await expect(frame.locator("#reference-dialog")).to_be_visible()
+            finally:
+                allow_refresh.set()
+            await expect(frame.locator("#reference-dialog")).not_to_be_visible()
+            await expect(frame.locator(".reference-transcript")).to_have_text(
+                "你好，这是参考录音的完整文字稿。"
+            )
             await expect(frame.locator("#cloud-voices-panel")).to_be_hidden()
             await frame.get_by_role("button", name="设为当前音色").click()
             await expect(frame.get_by_role("button", name="当前音色 ✓")).to_be_visible()

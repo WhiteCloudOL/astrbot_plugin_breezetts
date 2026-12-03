@@ -11,12 +11,11 @@ from unittest.mock import AsyncMock, patch
 import pytest
 import soundfile as sf
 from aiohttp import web
-from breezetts_test.client import BreezeClient
 from breezetts_test.settings import FORMATS, BreezeError
 
 
 async def test_local_random_seed_changes_per_request_without_mutating_settings(
-    server, config
+    server, config, client
 ):
     seeds = []
 
@@ -27,7 +26,6 @@ async def test_local_random_seed_changes_per_request_without_mutating_settings(
 
     config["local"].update(base_url=await server(handle), mode="plain")
     assert config["local"]["random_seed"] is True
-    client = BreezeClient()
     try:
         with patch(
             "breezetts_test.cpp_api.secrets.randbits", side_effect=[0, 2**32 - 1]
@@ -43,7 +41,9 @@ async def test_local_random_seed_changes_per_request_without_mutating_settings(
 
 @pytest.mark.parametrize("api_key", ["", "test-local-key"])
 @pytest.mark.parametrize("suffix", ["", "/v1", "/v1/audio/speech"])
-async def test_local_multipart_auth_and_pcm(server, config, wav_audio, api_key, suffix):
+async def test_local_multipart_auth_and_pcm(
+    server, config, wav_audio, api_key, suffix, client
+):
     async def handle(request):
         assert request.path == "/proxy/v1/audio/speech"
         assert request.headers.get("Authorization") == (
@@ -80,7 +80,6 @@ async def test_local_multipart_auth_and_pcm(server, config, wav_audio, api_key, 
         random_seed=False,
         instruction="轻声",
     )
-    client = BreezeClient()
     try:
         data, extension = await client.synthesize(
             config, "你好，世界！", (wav_audio, "录音的完整文字。")
@@ -112,7 +111,7 @@ async def test_local_without_recording(server, service, config, mode):
 
 
 @pytest.mark.parametrize("delivery", ["sync", "stream", "async"])
-async def test_cloud_delivery_protocol(server, config, wav_audio, delivery):
+async def test_cloud_delivery_protocol(server, config, wav_audio, delivery, client):
     seen = []
 
     async def handle(request):
@@ -166,7 +165,6 @@ async def test_cloud_delivery_protocol(server, config, wav_audio, delivery):
         speaker_boost=True,
         delivery=delivery,
     )
-    client = BreezeClient()
     try:
         assert await client.synthesize(config, "官方测试") == (wav_audio, "wav")
         assert len(seen) == (4 if delivery == "async" else 1)
@@ -348,7 +346,7 @@ async def test_close_cancels_chat_synthesis(server, service, config):
 
 @pytest.mark.parametrize("output_format", sorted(FORMATS))
 async def test_cloud_stream_rejects_invalid_formats_before_transport(
-    config, wav_audio, output_format
+    config, wav_audio, output_format, client
 ):
     config["backend"] = "cloud"
     config["cloud"].update(
@@ -357,7 +355,6 @@ async def test_cloud_stream_rejects_invalid_formats_before_transport(
         delivery="stream",
         output_format=output_format,
     )
-    client = BreezeClient()
     audio = wav_audio[44:] if output_format == "pcm" else wav_audio
     if output_format == "mp3":
         encoded = io.BytesIO()
@@ -437,10 +434,11 @@ async def test_manually_saved_voice_is_sent_without_catalog_lookup(
 @pytest.mark.parametrize(
     ("key", "voice", "message"), [("", "voice", "API Key"), ("test", "", "音色 ID")]
 )
-async def test_cloud_missing_settings_have_specific_errors(config, key, voice, message):
+async def test_cloud_missing_settings_have_specific_errors(
+    config, key, voice, message, client
+):
     config["backend"] = "cloud"
     config["cloud"].update(api_key=key, voice_id=voice)
-    client = BreezeClient()
     client.request = AsyncMock()
     with pytest.raises(BreezeError, match=message):
         await client.synthesize(config, "Hello.")
@@ -449,7 +447,7 @@ async def test_cloud_missing_settings_have_specific_errors(config, key, voice, m
 
 @pytest.mark.parametrize("status", [401, 403, 404])
 async def test_manual_voice_upstream_errors_preserve_status_and_hide_secrets(
-    config, server, status
+    config, server, status, client
 ):
     calls = []
 
@@ -463,7 +461,6 @@ async def test_manual_voice_upstream_errors_preserve_status_and_hide_secrets(
         api_key="private-key",
         voice_id="manually-pasted-voice",
     )
-    client = BreezeClient()
     try:
         with pytest.raises(BreezeError) as failure:
             await client.synthesize(config, "Hello.")

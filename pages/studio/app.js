@@ -923,8 +923,8 @@ $("reference-form").addEventListener("submit", (event) => {
       name: $("reference-name").value,
       ref_text: $("reference-text").value,
     });
-    $("reference-dialog").close();
     await refreshAudio();
+    $("reference-dialog").close();
     notice("参考录音信息已保存。");
   });
 });

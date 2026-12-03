@@ -18,7 +18,7 @@ Set the local service root, such as `http://127.0.0.1:8080/v1` or `http://127.0.
 
 Upload a recording, enter its exact transcript, and select it as the current voice. Each card has a prominent selection button, grouped playback/download/edit controls, and a separate delete action. Voice design uses the description configured in settings; plain mode provides ordinary narration
 
-![Local voice library](../images/voices-local-desktop.png)
+![Local voice library](../images/voices-local-desktop.webp)
 
 ## Official API
 
@@ -50,21 +50,21 @@ New text bubbles around voice delivery have edge blank lines and terminal Chines
 
 In Connection & Settings → Chat & Runtime, **输出整数秒语音** (Whole-second voice output) is enabled by default. The hint explains that SnowLuma rounds reported voice durations to the nearest second. When enabled, the plugin pads chat audio up to whole seconds using trailing silence; this works with any adapter. Alignment may add less than one extra second of silence. Disabling it keeps the normal quiet buffer without whole-second alignment. Save the configuration to apply the choice.
 
-![Whole-second voice output and SnowLuma hint](../images/integer-second-audio-desktop.png)
+![Whole-second voice output and SnowLuma hint](../images/integer-second-audio-desktop.webp)
 
 When enabling adaptive tone with prerequisites off, a dialog offers to enable Random Speech and Dynamic Tone together. Confirm and save the workbench settings to apply all three switches. Cancel or Escape restores adaptive tone to off without changing the other switches. The provider picker remains independently configurable. Adaptation runs only when all three switches are enabled.
 
-![Adaptive tone prerequisite confirmation](../images/adaptive-tone-dialog.png)
+![Adaptive tone prerequisite confirmation](../images/adaptive-tone-dialog.webp)
 
 The former automatic-reply speech option is now Random Speech, and Allow LLM Speech Tool is now Autonomous LLM Speech. Both remain in Chat & Runtime
 
 Private and group conversations can inherit the default probability or use separate values. The conversation interval defaults to 90 seconds and is shared by random speech and LLM tool calls. Different passages in one turn can follow one another; setting the interval to zero disables the cooldown
 
-![Mobile speech settings](../images/settings-mobile.png)
+![Mobile speech settings](../images/settings-mobile.webp)
 
 Generated audio and previews have configurable count and capacity limits, defaulting to 50 files and 256 MiB. Reference recordings are retained separately
 
-![Mobile workbench](../images/studio-mobile.png)
+![Mobile workbench](../images/studio-mobile.webp)
 
 See the [README](../../README.md) for installation, configuration fields, and chat commands
 
@@ -98,19 +98,19 @@ The former Editable Speech Prompts accordion is replaced by **Edit Chat Speech P
 
 Apply to Draft, then Save Configuration to persist. Cancel or Escape discards dialog edits; restoring defaults also requires applying and saving. Blank templates use defaults. Replacement is single-pass, literal JSON braces need no escaping, and unsupported variables are rejected. Quoted context is not treated as instructions.
 
-![Complete template and variable insertion](../images/prompt-editor-desktop.png)
+![Complete template and variable insertion](../images/prompt-editor-desktop.webp)
 
-![Mobile prompt dialog](../images/prompt-editor-mobile.png)
+![Mobile prompt dialog](../images/prompt-editor-mobile.webp)
 
-![Breeze reference controls dialog](../images/expression-dialog-desktop.png)
+![Breeze reference controls dialog](../images/expression-dialog-desktop.webp)
 
-![Mobile reference controls dialog](../images/expression-dialog-mobile.png)
+![Mobile reference controls dialog](../images/expression-dialog-mobile.webp)
 
 ## Protocol and state validation
 
 Navigation is unchanged. HTTP stream delivery offers only bare `pcm`, `mp3` and `wav`. Switching from an incompatible format changes the draft to `wav` with an explicit notice; Save persists it. Sync and async delivery retain all format options.
 
-![Official delivery and format restrictions](../images/settings-cloud-formats.png)
+![Official delivery and format restrictions](../images/settings-cloud-formats.webp)
 
 CosyVoice v3-plus custom voices do not support instructions. Custom voices on v3-flash and v3.5-plus/flash accept free instructions; system voices are checked separately against the documented emotion protocol. Manual protocol selection cannot bypass capability checks. The final merged instruction is limited to 100 weighted characters: Han ideographs (including Japanese/Korean Han) count as two, all other characters as one, including newlines and the fixed sentence wrapper. The control and prompt dialogs expose this rule.
 
@@ -143,20 +143,20 @@ The editor supports descriptions (up to 4096 UTF-8 bytes) and up to 32 string me
 
 The server catalog shows 12 voices per page. Search matches IDs, names, descriptions and transcripts across the refreshed catalog. Searching and changing pages reuse that snapshot.
 
-![C++ server catalog](../images/voices-cpp-desktop.png)
+![C++ server catalog](../images/voices-cpp-desktop.webp)
 
 The authenticated direct API of the WhiteCloudOL fork can include voices uploaded by New API users. Select a voice from the refreshed catalog or paste the full ID returned by the server. Voices with the same name in different accounts remain separate and can each be selected for synthesis or conversion.
-![Mobile server catalog](../images/voices-cpp-mobile.png)
-![Server voice editor](../images/server-voice-dialog-desktop.png)
-![Mobile voice editor](../images/server-voice-dialog-mobile.png)
+![Mobile server catalog](../images/voices-cpp-mobile.webp)
+![Server voice editor](../images/server-voice-dialog-desktop.webp)
+![Mobile voice editor](../images/server-voice-dialog-mobile.webp)
 
 C++ sampling options include Temperature, Top K, Top P and repetition penalty; zero uses model defaults. Split length `-1` uses the server setting, while `0` disables splitting. Maximum frames `0` uses the server default, with approximately 12.5 frames per second. Keep splitting enabled for long text. Single-section workbench output can be PCM, WAV or MP3; WAV/MP3 uses the JSON audio endpoint and registers uploaded references as memory cache when needed. WAV fallback is accepted when MP3 encoding is unavailable, and unknown-length streaming WAV headers are repaired after EOF. Chat delivery and multi-section tone changes always use lossless PCM/WAV without changing saved format preferences.
 
-![C++ connection and sampling](../images/settings-cpp-desktop.png)
+![C++ connection and sampling](../images/settings-cpp-desktop.webp)
 
 **Voice Conversion (C++)** is added under **Synthesis & Audition**. Upload/select a source recording and choose a server voice or a target reference with its exact transcript. Source transcripts are optional. WAV, MP3, FLAC and OGG uploads retain the existing normalization and size/duration limits. Conversion has independent Temperature, Top K, CFG, seed and acoustic-codebook controls: use zero retained codebooks for speech and optionally try 1–2 for singing. Results appear in Recent Generations for playback/download; conversion does not change the chat voice.
 
-![Voice conversion](../images/conversion-cpp-desktop.png)
-![Mobile voice conversion](../images/conversion-cpp-mobile.png)
+![Voice conversion](../images/conversion-cpp-desktop.webp)
+![Mobile voice conversion](../images/conversion-cpp-mobile.webp)
 
 Synthesis, voice registration and conversion use polled jobs with cancellation. Cancellation closes the request; the fork removes disconnected waiters, while stopping an active generation depends on the server. Timeouts include plugin/server queueing and generation. Busy or failed requests are not retried automatically. WebSocket incremental text, live interruption and voice calls are outside this HTTP integration.

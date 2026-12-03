@@ -9,7 +9,6 @@ from urllib.parse import quote
 import pytest
 import soundfile as sf
 from aiohttp import web
-from breezetts_test.client import BreezeClient
 from breezetts_test.settings import BreezeError, validate_config
 
 
@@ -74,12 +73,13 @@ async def test_cpp_health_model_and_optional_fifo(
     )
 
 
-async def test_optional_cpp_endpoint_does_not_hide_auth_failure(cpp_config, server):
+async def test_optional_cpp_endpoint_does_not_hide_auth_failure(
+    cpp_config, server, client
+):
     async def handler(_request):
         return web.json_response({"detail": "private upstream body"}, status=401)
 
     cpp_config["local"]["base_url"] = await server(handler)
-    client = BreezeClient()
     try:
         with pytest.raises(BreezeError, match="401"):
             await client.cpp.status(cpp_config["local"])
@@ -89,7 +89,7 @@ async def test_optional_cpp_endpoint_does_not_hide_auth_failure(cpp_config, serv
 
 @pytest.mark.parametrize("mode", ["voice", "reference", "plain", "design"])
 async def test_cpp_native_forms_sampling_and_split_stream(
-    cpp_config, server, wav_audio, mode
+    cpp_config, server, wav_audio, mode, client
 ):
     async def handler(request):
         assert request.path == "/v1/audio/speech"
@@ -133,7 +133,6 @@ async def test_cpp_native_forms_sampling_and_split_stream(
         max_new_tokens=900,
     )
     before = copy.deepcopy(cpp_config)
-    client = BreezeClient()
     try:
         raw, extension = await client.synthesize(
             cpp_config,
@@ -150,7 +149,7 @@ async def test_cpp_native_forms_sampling_and_split_stream(
 
 @pytest.mark.parametrize("requested", ["wav", "mp3"])
 async def test_cpp_json_reference_cache_and_streaming_wav_fallback(
-    cpp_config, server, wav_audio, server_voice, requested
+    cpp_config, server, wav_audio, server_voice, requested, client
 ):
     calls = []
     streamed = (
@@ -185,7 +184,6 @@ async def test_cpp_json_reference_cache_and_streaming_wav_fallback(
     cpp_config["local"].update(
         base_url=await server(handler), mode="reference", output_format=requested
     )
-    client = BreezeClient()
     try:
         raw, extension = await client.synthesize(
             cpp_config, "你好。", (wav_audio, "参考录音文字。")
@@ -200,14 +198,13 @@ async def test_cpp_json_reference_cache_and_streaming_wav_fallback(
     "seed,wire_seed", [(2**31 - 1, 2**31 - 1), (2**31, -(2**31)), (2**32 - 1, -1)]
 )
 async def test_cpp_seed_preserves_uint32_bits_without_signed_overflow(
-    cpp_config, server, seed, wire_seed
+    cpp_config, server, seed, wire_seed, client
 ):
     async def handler(request):
         assert int((await request.post())["seed"]) == wire_seed
         return web.Response(body=b"\x01\x00", content_type="audio/pcm")
 
     cpp_config["local"].update(base_url=await server(handler), seed=seed)
-    client = BreezeClient()
     try:
         await client.synthesize(cpp_config, "固定种子。")
         assert cpp_config["local"]["seed"] == seed
@@ -235,7 +232,7 @@ async def test_cpp_chat_and_section_outputs_force_lossless_pcm(
     await service.release_audio({item["id"]})
 
 
-async def test_cpp_json_mp3_decodes_actual_response(cpp_config, server):
+async def test_cpp_json_mp3_decodes_actual_response(cpp_config, server, client):
     target = io.BytesIO()
     sf.write(target, [0.2] * 24000, 48000, format="MP3")
     raw = target.getvalue()
@@ -247,7 +244,6 @@ async def test_cpp_json_mp3_decodes_actual_response(cpp_config, server):
         )
 
     cpp_config["local"].update(base_url=await server(handler), output_format="mp3")
-    client = BreezeClient()
     try:
         assert await client.synthesize(cpp_config, "你好。") == (raw, "mp3")
     finally:
@@ -255,7 +251,7 @@ async def test_cpp_json_mp3_decodes_actual_response(cpp_config, server):
 
 
 async def test_cpp_voice_register_edit_lookup_and_unload(
-    cpp_config, server, wav_audio, server_voice
+    cpp_config, server, wav_audio, server_voice, client
 ):
     async def handler(request):
         assert request.headers["Authorization"] == "Bearer cpp-test-key"
@@ -277,7 +273,6 @@ async def test_cpp_voice_register_edit_lookup_and_unload(
         return web.json_response(server_voice)
 
     cpp_config["local"].update(base_url=await server(handler), api_key="cpp-test-key")
-    client = BreezeClient()
     try:
         saved = await client.cpp.voice(
             cpp_config["local"],
@@ -304,7 +299,7 @@ async def test_cpp_voice_register_edit_lookup_and_unload(
 
 
 async def test_cpp_scoped_voice_id_round_trips(
-    cpp_config, server, wav_audio, server_voice
+    cpp_config, server, wav_audio, server_voice, client
 ):
     scoped_id = f"new-api/{'a' * 64}/{'n' * 64}"
     scoped = dict(server_voice, id=scoped_id, name="Narrator (New API aaaaaaaa)")
@@ -331,7 +326,6 @@ async def test_cpp_scoped_voice_id_round_trips(
         return web.Response(body=pcm, content_type="audio/pcm")
 
     cpp_config["local"]["base_url"] = await server(handler)
-    client = BreezeClient()
     try:
         catalog = await client.cpp.voices(cpp_config["local"])
         assert [voice["id"] for voice in catalog] == ["narrator", scoped_id]
@@ -377,7 +371,7 @@ async def test_cpp_scoped_voice_id_round_trips(
     ],
 )
 async def test_cpp_rejects_invalid_voice_fields_before_http(
-    cpp_config, server, wav_audio, payload
+    cpp_config, server, wav_audio, payload, client
 ):
     calls = []
 
@@ -386,7 +380,6 @@ async def test_cpp_rejects_invalid_voice_fields_before_http(
         return web.Response(status=500)
 
     cpp_config["local"]["base_url"] = await server(handler)
-    client = BreezeClient()
     try:
         with pytest.raises(BreezeError):
             await client.cpp.voice(
@@ -448,8 +441,9 @@ async def test_cpp_conversion_source_and_target_serialization(
         ("cfg_scale", 0),
     ],
 )
-async def test_cpp_conversion_parameter_bounds(cpp_config, wav_audio, field, value):
-    client = BreezeClient()
+async def test_cpp_conversion_parameter_bounds(
+    cpp_config, wav_audio, field, value, client
+):
     try:
         with pytest.raises(BreezeError):
             await client.cpp.convert(

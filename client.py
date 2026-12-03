@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-import logging
 import uuid
 from contextvars import ContextVar
 from urllib.parse import quote
@@ -22,8 +21,8 @@ SYNTHESIS_ID: ContextVar[str] = ContextVar("breezetts_synthesis_id", default="")
 class BreezeClient:
     """Own a reusable HTTP session and never forward keys across redirects."""
 
-    def __init__(self, logger=None):
-        self.logger = logger or logging.getLogger(__name__)
+    def __init__(self, logger):
+        self.logger = logger
         self.session: aiohttp.ClientSession | None = None
         self.closed = False
         self.cpp = CppAPI(self)
