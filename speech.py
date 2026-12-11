@@ -289,6 +289,33 @@ class SpeechDelivery:
                 or not isinstance(part, (Plain, Reply, At, AtAll))
                 for part in cleaned
             ):
+                # Split plain prose at blank lines. Keep structured Markdown,
+                # media and inline mentions in the same bubble.
+                headers = [
+                    part for part in cleaned if isinstance(part, (Reply, At, AtAll))
+                ]
+                if (
+                    "\n" in visible
+                    and all(isinstance(part, Plain) for part in cleaned[len(headers) :])
+                    and not re.search(
+                        r"(?m)^(?: {4}|\t|[ \t]*(?:```|~~~|>|[-+*][ \t]|\d+[.)][ \t]|\|))",
+                        visible,
+                    )
+                ):
+                    paragraphs = [
+                        paragraph
+                        for raw in re.split(
+                            r"\r?\n(?:[ \t\u200b\ufeff]*\r?\n)+", visible
+                        )
+                        if (paragraph := clean_speech_bubble(raw))
+                    ]
+                    if len(paragraphs) > 1:
+                        prepared.append(routing + headers + [Plain(paragraphs[0])])
+                        prepared.extend(
+                            [Plain(paragraph)] for paragraph in paragraphs[1:]
+                        )
+                        routing = []
+                        continue
                 prepared.append(routing + cleaned)
                 routing = []
             else:

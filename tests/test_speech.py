@@ -2056,6 +2056,39 @@ async def test_voice_text_bubbles_clean_edges_without_changing_synthesis(
     assert not event.get_result().chain and not plugin.service.delivery_audio
 
 
+@pytest.mark.parametrize(
+    ("following", "expected"),
+    [
+        ("语音后的说明。\n\n最后的追问？", ["语音后的说明", "最后的追问？"]),
+        ("第一行\n续行\r\n \r\n最后一行", ["第一行\n续行", "最后一行"]),
+        (
+            "```python\nfirst = 1\n\nlast = 2\n```",
+            ["```python\nfirst = 1\n\nlast = 2\n```"],
+        ),
+    ],
+)
+async def test_mixed_reply_sends_text_paragraphs_as_separate_bubbles(
+    speech_plugin, event_factory, following, expected
+):
+    plugin, calls, _ = speech_plugin
+    event = event_factory()
+    event.set_result(
+        MessageEventResult(
+            chain=[Plain("第一段。\n\n第二段。\n\n<tts>你好</tts>\n\n" + following)],
+            result_content_type=ResultContentType.LLM_RESULT,
+        )
+    )
+    await decorate_model_result(plugin, event)
+    await plugin.preserve_speech_order(event)
+
+    assert calls == ["你好"]
+    assert len(event.sent[2]) == 1 and isinstance(event.sent[2][0], Record)
+    assert [
+        "".join(part.text for part in chain if isinstance(part, Plain))
+        for chain in event.sent
+    ] == ["第一段", "第二段", "", *expected]
+
+
 @pytest.mark.parametrize("suffix", ["。", "。。。", "。\n\n", "\n \n"])
 async def test_tagged_voice_does_not_send_empty_or_punctuation_only_bubbles(
     speech_plugin, event_factory, suffix

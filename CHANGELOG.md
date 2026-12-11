@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.7.4 — 2026-12-11
+
+- Send prose paragraphs separated by blank lines as separate QQ bubbles around BreezeTTS voice messages. Preserve standalone audio, single line breaks, and structured Markdown.
+
 ## v1.5.2 — 2026-11-08
 
 - Deliver Breeze-owned speech segments before downstream splitters: leading text, standalone voice, and following text. Keep quotes and mentions with substantive text, preserve original punctuation and ordering, and retain text-only replies on their existing delivery path. No Splitter patches are required or shipped.
