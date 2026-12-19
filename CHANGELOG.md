@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.8.0 — 2026-12-19
+
+- Add a versioned delivery API for enabled AstrBot plugins. Return a temporary WAV, duration and clean transcript without publishing a message or saving a workbench item.
+- Expose effective speech controls and a turn-level handoff. A missed BreezeTTS probability draw cannot be retried by a second handler through this API.
+- Redact transient speech input and directions in BreezeTTS synthesis logs. Preserve existing command, studio and chat behavior.
+- Run the existing delivery checks with both the earlier AstrBot agent hooks and the 4.30 runtime.
+
 ## v1.7.4 — 2026-12-11
 
 - Send prose paragraphs separated by blank lines as separate QQ bubbles around BreezeTTS voice messages. Preserve standalone audio, single line breaks, and structured Markdown.

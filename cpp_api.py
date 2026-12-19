@@ -12,6 +12,7 @@ from urllib.parse import quote
 
 import aiohttp
 
+from .delivery_api import PRIVATE_DELIVERY
 from .settings import BreezeError, validate_cpp_voice_id
 from .storage import playable_audio
 
@@ -341,8 +342,8 @@ class CppAPI:
         self.client.logger.info(
             "Breeze C++ synthesis payload (request_id=%s, payload=%r, reference_text=%r, reference_bytes=%s).",
             request_id,
-            payload,
-            reference[1] if reference else "",
+            "[private]" if PRIVATE_DELIVERY.get() else payload,
+            reference[1] if reference and not PRIVATE_DELIVERY.get() else "",
             len(reference[0]) if reference else 0,
         )
         raw, headers, _ = await self.client.request(

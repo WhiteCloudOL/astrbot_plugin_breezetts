@@ -2,11 +2,62 @@
 
 import asyncio
 import re
+from types import SimpleNamespace
 
 import pytest
 from aiohttp import web
 from breezetts_test.client import SYNTHESIS_ID
+from breezetts_test.delivery_api import PRIVATE_DELIVERY, DeliveryAPI
 from breezetts_test.settings import BreezeError
+
+
+async def test_transient_delivery_never_persists_speech(
+    service, config, server, wav_audio, log_messages
+):
+    """A delivery request must leave no library item, raw transcript or private log context."""
+    config["behavior"]["dynamic_tone"] = True
+    config["backend"] = "cloud"
+
+    async def upstream(request):
+        assert (await request.json())["text"] == "Private line."
+        return web.Response(body=wav_audio, content_type="audio/wav")
+
+    config["cloud"].update(
+        api_key="test-key", voice_id="opaque", base_url=await server(upstream)
+    )
+    caller = object()
+    owner = SimpleNamespace(service=service)
+    entries = [
+        SimpleNamespace(name=name, star_cls=obj, activated=True)
+        for name, obj in (("caller", caller), ("voice", owner))
+    ]
+    owner.context = SimpleNamespace(
+        get_all_stars=lambda: entries, get_config=lambda **_: {}
+    )
+    api = DeliveryAPI(owner)
+    with pytest.raises(BreezeError):
+        api.capabilities(caller=object())
+    spec = api.capabilities(caller=caller)
+    assert "test-key" not in str(spec)
+    result = await api.synthesize_for_delivery(
+        caller=caller,
+        umo="bot:FriendMessage:session",
+        text="Private line.",
+        instruction="private tone",
+        revision=spec["revision"],
+    )
+    assert result["duration_ms"] > 0 and result["audio"].startswith(b"RIFF")
+    assert (
+        not PRIVATE_DELIVERY.get()
+        and not service.store.items
+        and not service.delivery_audio
+    )
+    logs = "\n".join(log_messages())
+    assert (
+        "Private line." not in logs
+        and "private tone" not in logs
+        and "test-key" not in logs
+    )
 
 
 @pytest.mark.parametrize("backend", ["local", "cloud"])

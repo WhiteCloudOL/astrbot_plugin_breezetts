@@ -1,5 +1,7 @@
 # BreezeTTS workbench
 
+Version 1.8 adds the [in-process delivery API](../zh/plugin-api.md) for enabled AstrBot plugins. A caller can check the active voice and synthesize a temporary WAV using the current backend. This can incur provider charges. BreezeTTS keeps these requests out of the workbench library and redacts their text and directions from its synthesis logs. The caller owns delivery and cleanup. To let a partner choose speech for ordinary turns, disable BreezeTTS random speech for the relevant conversation type. A missed draw still counts as BreezeTTS making the decision.
+
 Open BreezeTTS from the AstrBot plugin details page. The interface is in Simplified Chinese and follows AstrBot's light or dark theme
 
 After an update, reload BreezeTTS in plugin management, then refresh the workbench

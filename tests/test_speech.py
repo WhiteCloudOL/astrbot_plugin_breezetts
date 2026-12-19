@@ -17,7 +17,7 @@ pytest.importorskip("astrbot")
 from astrbot.api.event import MessageEventResult, ResultContentType
 from astrbot.api.message_components import At, Image, Node, Nodes, Plain, Record, Reply
 from astrbot.api.provider import LLMResponse, ProviderRequest
-from astrbot.core.agent.message import Message, TextPart, dump_messages_with_checkpoints
+from astrbot.core.agent.message import Message, TextPart
 from astrbot.core.agent.tool import FunctionTool, ToolSet
 from astrbot.core.config.default import DEFAULT_CONFIG
 from astrbot.core.platform.astr_message_event import AstrMessageEvent
@@ -25,6 +25,13 @@ from astrbot.core.platform.astrbot_message import AstrBotMessage, MessageMember
 from astrbot.core.platform.message_type import MessageType
 from astrbot.core.platform.platform_metadata import PlatformMetadata
 from test_host import loaded_plugin  # noqa: F401
+
+try:
+    from astrbot.core.agent.message import dump_messages_with_checkpoints
+except ImportError:
+    from astrbot.core.agent.message import (
+        dump_messages as dump_messages_with_checkpoints,
+    )
 
 
 class CapturedEvent(AstrMessageEvent):
@@ -111,13 +118,61 @@ async def speech_plugin(loaded_plugin, server):  # noqa: F811
     return plugin, calls, host
 
 
+async def test_same_process_speech_owner(speech_plugin, event_factory, monkeypatch):
+    """Another plugin can reserve an unclaimed turn but never reroll a Breeze miss."""
+    plugin, calls, host = speech_plugin
+    caller = object()
+    entries = [
+        *plugin.context.get_all_stars(),
+        SimpleNamespace(name="test_speaker", star_cls=caller, activated=True),
+    ]
+    monkeypatch.setattr(plugin.context, "get_all_stars", lambda: entries)
+    api = plugin.delivery_api
+    event = event_factory()
+    plugin.config["behavior"].update(trigger_probability=10)
+    with patch("random.random", return_value=0.9) as draw:
+        await plugin.prepare_speech(event)
+        assert not api.turn_status(caller=caller, event=event)["selected"]
+        assert not api.claim_turn(caller=caller, event=event)
+        assert draw.call_count == 1
+
+    plugin.config["behavior"]["auto_tts"] = False
+    event = event_factory()
+    await plugin.prepare_speech(event)
+    assert api.claim_turn(caller=caller, event=event)
+    assert api.claim_turn(caller=caller, event=event)
+    assert "disabled" in await plugin.speech.tool(event, "already claimed")
+    spec = api.capabilities(caller=caller, umo=event.unified_msg_origin)
+    audio = await api.synthesize_for_delivery(
+        caller=caller,
+        umo=event.unified_msg_origin,
+        event=event,
+        text="Only once.",
+        revision=spec["revision"],
+    )
+    assert_chat_audio(audio["audio"])
+    assert (
+        calls == ["Only once."] and not event.sent and not plugin.service.delivery_audio
+    )
+    host["disabled_plugins"] = ["test_speaker"]
+    with pytest.raises(ValueError):
+        api.capabilities(caller=caller, umo=event.unified_msg_origin)
+
+
 @pytest.fixture
 def run_model(speech_plugin):
     from astrbot.core.agent.runners.tool_loop_agent_runner import ToolLoopAgentRunner
     from astrbot.core.astr_agent_context import AgentContextWrapper, AstrAgentContext
-    from astrbot.core.astr_agent_hooks import MAIN_AGENT_HOOKS
-    from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
     from astrbot.core.provider.register import llm_tools
+
+    try:
+        from astrbot.core.astr_agent_hooks import MAIN_AGENT_HOOKS as hooks
+        from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
+    except ModuleNotFoundError:
+        from astrbot.core.astr_agent_runtime.hooks import MainAgentHooks
+        from astrbot.core.astr_agent_runtime.tool_executor import FunctionToolExecutor
+
+        hooks = MainAgentHooks()
 
     plugin, _, _ = speech_plugin
 
@@ -132,6 +187,7 @@ def run_model(speech_plugin):
         await plugin.prepare_speech_request(event, request)
         provider = SimpleNamespace(
             provider_config={"id": "test-provider"},
+            get_model=lambda: "test-model",
             text_chat=AsyncMock(side_effect=responses),
         )
         runner = ToolLoopAgentRunner()
@@ -142,7 +198,7 @@ def run_model(speech_plugin):
                 context=AstrAgentContext(context=plugin.context, event=event)
             ),
             FunctionToolExecutor(),
-            MAIN_AGENT_HOOKS,
+            hooks,
             streaming=False,
         )
         for _ in range(5):
@@ -1775,8 +1831,10 @@ async def test_quote_added_after_synthesis_never_leaves_an_empty_bubble(
     plugin.config["behavior"].update(
         keep_text=keep_text, quote_keep_text=quote_keep_text
     )
+    # Keep the host's text filter explicitly off for the exact-caption assertion.
+    # AstrBot 4.30 now strips sentence-final punctuation by default.
     host["platform_settings"]["segmented_reply"].update(
-        enable=segmented, interval="0,0"
+        enable=segmented, interval="0,0", content_cleanup_rule=""
     )
     event = event_factory()
     text = "这句话是机器人自己的回复。"

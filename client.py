@@ -12,6 +12,7 @@ from urllib.parse import quote
 import aiohttp
 
 from .cpp_api import CppAPI
+from .delivery_api import PRIVATE_DELIVERY
 from .settings import STREAM_FORMATS, BreezeError, api_root, validate_identifier
 from .storage import AUDIO_LIMIT, playable_audio
 
@@ -212,7 +213,7 @@ class BreezeClient:
         self.logger.info(
             "Breeze synthesis payload (request_id=%s, backend=cloud, payload=%r).",
             request_id,
-            body,
+            "[private]" if PRIVATE_DELIVERY.get() else body,
         )
         raw, headers, status = await self.request(
             connection,

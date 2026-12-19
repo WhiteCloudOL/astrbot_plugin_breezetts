@@ -12,6 +12,7 @@ from urllib.parse import quote
 from .breeze_audio import join_breeze_audio
 from .breeze_control import clean_breeze_text, parse_breeze_text
 from .client import SYNTHESIS_ID, BreezeClient
+from .delivery_api import PRIVATE_DELIVERY
 from .expression import PRESETS, check_directions, expression_profile, provider_preset
 from .provider_audio import provider_audio
 from .settings import (
@@ -46,6 +47,7 @@ class BreezeService:
         self.closed = False
         self.active = 0
         self.delivery_audio: dict[str, float] = {}
+        self.delivery_revision = uuid.uuid4().hex
         self.reading_audio: dict[str, float] = {}
         self.maintenance: asyncio.Task | None = None
 
@@ -299,11 +301,13 @@ class BreezeService:
             previous = copy.deepcopy(dict(self.config))
             self.config.clear()
             self.config.update(candidate)
+            self.delivery_revision = uuid.uuid4().hex
             try:
                 await self.io(self.config.save_config)
             except Exception as exc:
                 self.config.clear()
                 self.config.update(previous)
+                self.delivery_revision = uuid.uuid4().hex
                 self.logger.error(
                     "Breeze configuration save failed (%s).", type(exc).__name__
                 )
@@ -463,12 +467,13 @@ class BreezeService:
         synthesis_id = uuid.uuid4().hex[:12]
         token = SYNTHESIS_ID.set(synthesis_id)
         try:
+            transient = PRIVATE_DELIVERY.get()
             self.logger.info(
                 "Breeze synthesis started (synthesis_id=%s, backend=%s, text=%r, instruction=%r, dynamic_tone=%s, for_delivery=%s).",
                 synthesis_id,
                 config["backend"],
-                text,
-                instruction,
+                "[private]" if transient else text,
+                "[private]" if transient else instruction,
                 config["behavior"]["dynamic_tone"],
                 for_delivery,
             )
@@ -528,9 +533,9 @@ class BreezeService:
                                 synthesis_id,
                                 index + 1,
                                 len(sections),
-                                fragment,
-                                combined,
-                                parameters,
+                                "[private]" if transient else fragment,
+                                "[private]" if transient else combined,
+                                {} if transient else parameters,
                             )
                             output = await provider_audio(
                                 host_provider, fragment, combined, profile
@@ -610,6 +615,19 @@ class BreezeService:
                 ) from None
             finally:
                 self.requests.discard(generation)
+            if transient:
+                if self.closed or extension != "wav" or not for_delivery:
+                    raise BreezeError("语音暂不可用。", code="unavailable")
+                self.logger.info(
+                    "Breeze transient synthesis completed (synthesis_id=%s, bytes=%s).",
+                    synthesis_id,
+                    len(audio),
+                )
+                return {
+                    "audio": audio,
+                    "format": "wav",
+                    "text": clean_breeze_text(text, profile["tags"]).strip(),
+                }
             async with self.lock:
                 assert self.store is not None
                 capacity = self.settings()["behavior"]["history_max_mb"] * 1024 * 1024

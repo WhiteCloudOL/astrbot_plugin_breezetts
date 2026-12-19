@@ -4,7 +4,7 @@
 
 为 AstrBot 提供 BreezeBlue 官方与本地语音合成，并支持复用 AstrBot 现有的 TTS 提供商（含动态语调控制），内置音色管理与试听工作台。
 
-许可证：[AGPL-3.0](LICENSE)
+许可证 [AGPL-3.0](LICENSE) · [使用指南](docs/zh/usage.md) · [同进程语音接口](docs/zh/plugin-api.md)
 
 ![BreezeTTS 工作台](docs/images/studio-desktop.webp)
 

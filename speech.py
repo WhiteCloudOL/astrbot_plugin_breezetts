@@ -53,6 +53,9 @@ class SpeechTurn:
     speech_inputs: dict[str, str] = field(default_factory=dict)
     status_cleaned: bool = False
     model_response: bool = False
+    probability_active: bool = False
+    partner: object | None = field(default=None, repr=False)
+    opt_out: bool = False
 
 
 class SpeechDelivery:
@@ -391,10 +394,10 @@ class SpeechDelivery:
                 False,
                 behavior["tool_enabled"],
                 session=str(event.unified_msg_origin or ""),
+                probability_active=bool(behavior["auto_tts"] and probability > 0),
             )
             state.random_selected = bool(
-                behavior["auto_tts"]
-                and probability > 0
+                state.probability_active
                 and self.frequency.can_speak(
                     state.session, state.token, behavior["min_interval_seconds"]
                 )
@@ -684,6 +687,7 @@ class SpeechDelivery:
             or getattr(result, "_breezetts_processed", False)
             or not result.is_llm_result()
             or state is None
+            or state.partner is not None
             or not state.model_response
         ):
             if (

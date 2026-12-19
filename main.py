@@ -15,6 +15,7 @@ from astrbot.core.agent.tool import ToolSet
 from astrbot.core.platform.message_type import MessageType
 
 from .breeze_control import control_prompt
+from .delivery_api import DeliveryAPI
 from .service import BreezeService
 from .settings import BreezeError
 from .speech import TURN_KEY, SpeechDelivery
@@ -36,6 +37,7 @@ class BreezeTTS(Star):
         )
         self.web = WorkbenchAPI(self.service)
         self.speech = SpeechDelivery(self.service, self.logger, context)
+        self.delivery_api = DeliveryAPI(self)
         for endpoint, handler, methods in (
             ("state", self.web.state, ["GET"]),
             ("settings", self.web.settings, ["POST"]),
@@ -192,8 +194,11 @@ class BreezeTTS(Star):
                     "Breeze speech skipped (reason=user_opt_out, source=random)."
                 )
             state.random_selected = state.autonomous = False
+            state.opt_out = True
         # Turn-local opt-outs keep the tool catalog stable and reject execution instead.
-        if req.func_tool and not config["behavior"]["tool_enabled"]:
+        if req.func_tool and (
+            not config["behavior"]["tool_enabled"] or state.partner is not None
+        ):
             req.func_tool = ToolSet(
                 tools=[
                     tool for tool in req.func_tool.tools if tool.name != "breeze_tts"
@@ -271,6 +276,8 @@ class BreezeTTS(Star):
         """
         if resp is not None and isinstance(resp.completion_text, str):
             state = self.speech.turn(event)
+            if state.partner is not None:
+                return
             raw = resp.completion_text
             if resp.result_chain and all(
                 isinstance(part, Plain) for part in resp.result_chain.chain
@@ -370,6 +377,8 @@ class BreezeTTS(Star):
         """
         result = event.get_result()
         state = event.get_extra(TURN_KEY)
+        if state and state.partner is not None:
+            return
         if result is not None and state and state.model_response:
             result.chain[:] = self.speech.clean_chain(result.chain)
         if result is None or not result.chain or not state or not state.audio_ids:

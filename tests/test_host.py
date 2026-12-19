@@ -50,6 +50,11 @@ async def loaded_plugin(tmp_path, monkeypatch):
     context.astrbot_config_mgr.get_conf.return_value = config
     context.registered_web_apis = []
     preferences = SimpleNamespace(
+        get_async=AsyncMock(
+            side_effect=lambda scope, scope_id, key, default=None: copy.deepcopy(
+                default
+            )
+        ),
         global_get=AsyncMock(
             side_effect=lambda key, default=None: copy.deepcopy(default)
         ),
