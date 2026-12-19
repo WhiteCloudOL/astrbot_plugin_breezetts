@@ -8,7 +8,9 @@
 
 ```python
 entry = context.get_registered_star("astrbot_plugin_breezetts")
-api = getattr(entry.star_cls, "delivery_api", None) if entry and entry.activated else None
+api = (
+    getattr(entry.star_cls, "delivery_api", None) if entry and entry.activated else None
+)
 if getattr(api, "version", None) != 1:
     return
 caps = api.capabilities(caller=self, umo=umo, group_id=group_id)
