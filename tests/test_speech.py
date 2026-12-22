@@ -1066,6 +1066,62 @@ async def test_tool_failed_voice_does_not_repeat_delivered_caption(
     assert not plugin.service.delivery_audio
 
 
+async def test_tool_failure_after_native_intermediate_reply_does_not_repeat_text(
+    speech_plugin, event_factory, monkeypatch
+):
+    from data.plugins.astrbot_plugin_breezetts.settings import BreezeError
+
+    plugin, _, _ = speech_plugin
+    event = event_factory(message_type=MessageType.GROUP_MESSAGE)
+    # The native runner sends ordinary interim text before invoking its tool.
+    text = "嗯，知道了"
+    event.set_result(
+        MessageEventResult(
+            chain=[Plain(text)], result_content_type=ResultContentType.LLM_RESULT
+        )
+    )
+    await plugin.clean_speech_response(
+        event, LLMResponse(role="assistant", completion_text=text)
+    )
+    await event.send(event.get_result())
+    await plugin.release_speech_audio(event)
+    monkeypatch.setattr(
+        plugin.service,
+        "synthesize",
+        AsyncMock(side_effect=BreezeError("transport failure", code="transport")),
+    )
+    receipt = json.loads(await plugin.breeze_tts(event, text))
+    assert receipt["status"] == "voice_failed" and receipt["caption_sent"]
+    assert "Do not repeat" in receipt["next"]
+    repeated = LLMResponse(role="assistant", completion_text=text)
+    await plugin.clean_speech_response(event, repeated)
+    assert repeated.completion_text == "" and len(event.sent) == 1
+    # A later user event may independently receive the same genuine response.
+    later = LLMResponse(role="assistant", completion_text=text)
+    await plugin.clean_speech_response(event_factory(), later)
+    assert later.completion_text == text
+
+
+async def test_tool_voice_does_not_resend_native_caption(speech_plugin, event_factory):
+    plugin, calls, _ = speech_plugin
+    plugin.config["behavior"]["keep_text"] = True
+    event = event_factory()
+    event.set_result(
+        MessageEventResult(
+            chain=[Plain("好呀")], result_content_type=ResultContentType.LLM_RESULT
+        )
+    )
+    await plugin.clean_speech_response(
+        event, LLMResponse(role="assistant", completion_text="好呀")
+    )
+    await event.send(event.get_result())
+    await plugin.release_speech_audio(event)
+    receipt = json.loads(await plugin.breeze_tts(event, "好呀"))
+    assert receipt["status"] == "sent" and receipt["caption_sent"]
+    assert len(event.sent) == 2 and isinstance(event.sent[1][0], Record)
+    assert calls == ["好呀"]
+
+
 async def test_random_tone_cancellation_releases_frequency_and_generation(
     speech_plugin, event_factory
 ):

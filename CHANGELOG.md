@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.1 — 2026-12-22
+
+- Track native text delivery within the current conversation event so a subsequent speech-tool failure does not request or emit the same passage again.
+- Reuse an already delivered caption when a speech tool succeeds, while allowing new dialogue and later conversation turns to proceed normally.
+
 ## v1.8.0 — 2026-12-19
 
 - Add a versioned delivery API for enabled AstrBot plugins. Return a temporary WAV, duration and clean transcript without publishing a message or saving a workbench item.

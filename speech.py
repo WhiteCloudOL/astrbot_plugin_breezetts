@@ -47,6 +47,8 @@ class SpeechTurn:
     token: object = field(default_factory=object)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     attempted: set[str] = field(default_factory=set)
+    host_texts: set[str] = field(default_factory=set)
+    tool_delivered_texts: set[str] = field(default_factory=set)
     source: str = ""
     audio_ids: set[str] = field(default_factory=set)
     plan: list[tuple[str, bool]] = field(default_factory=list)
@@ -60,6 +62,31 @@ class SpeechTurn:
 
 class SpeechDelivery:
     """Coordinate selective speech and owned audio at AstrBot delivery boundaries."""
+
+    @staticmethod
+    def caption_key(text: str) -> str:
+        """Match the same passage within a single event, including punctuation variants."""
+        normalized = re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+        return normalized.strip("。.!！?？\"'“” ") or normalized
+
+    def remember_host_text(self, event, state: SpeechTurn) -> None:
+        """Capture a completed native text send before a later speech tool runs."""
+        result = event.get_result()
+        if not result or not result.is_llm_result():
+            return
+        if any(
+            not isinstance(part, (Plain, At, AtAll, Reply)) for part in result.chain
+        ):
+            return
+        # A chain split into several sends may have only partially succeeded.
+        texts = [
+            part.text
+            for part in result.chain
+            if isinstance(part, Plain) and part.text.strip()
+        ]
+        if len(texts) == 1 and len(state.host_texts) < 32:
+            if key := self.caption_key(texts[0]):
+                state.host_texts.add(key)
 
     def parse_speech(self, text: str, *, preserve_controls: bool = False):
         """Parse speech wrappers with the selected native token catalog.
@@ -437,11 +464,12 @@ class SpeechDelivery:
         state = self.turn(event)
         if not state.autonomous:
             return "Speech is disabled for this turn. Continue with ordinary text."
-        key = re.sub(r"\s+", "", unicodedata.normalize("NFKC", caption or text)).strip(
-            "。.!！?？\"'“” "
-        )
+        key = self.caption_key(caption or text)
         async with state.lock:
             if key in state.attempted or state.source in {"tags", "random"}:
+                if key in state.host_texts or key in state.tool_delivered_texts:
+                    state.tool_delivered_texts.add(key)
+                    return "This passage was already delivered. Continue only with new dialogue or return empty text."
                 return "This turn's voice has already been handled. Continue with ordinary text."
             if len(state.attempted) >= MAX_SPANS:
                 return "The speech limit for this turn has been reached. Continue with ordinary text."
@@ -453,7 +481,7 @@ class SpeechDelivery:
             state.source = "tool"
             audio_ids = set()
             delivered = False
-            caption_sent = False
+            caption_sent = key in state.host_texts
             generated = False
             try:
                 item = await self.service.synthesize(
@@ -469,7 +497,11 @@ class SpeechDelivery:
                     )
                 ]
                 visible_caption = clean_speech_bubble(caption)
-                if config["behavior"]["keep_text"] and visible_caption:
+                if (
+                    config["behavior"]["keep_text"]
+                    and visible_caption
+                    and not caption_sent
+                ):
                     if (
                         await event.send(MessageChain([Plain(visible_caption)]))
                         is False
@@ -479,6 +511,7 @@ class SpeechDelivery:
                 if await event.send(MessageChain(chain)) is False:
                     raise RuntimeError("Breeze voice was rejected by the sender")
                 delivered = True
+                state.tool_delivered_texts.add(key)
                 return json.dumps(
                     {
                         "status": "sent",
@@ -489,6 +522,15 @@ class SpeechDelivery:
                 )
             except BreezeError as exc:
                 self.logger.warning("Breeze voice tool failed (code=%s).", exc.code)
+                if caption_sent:
+                    state.tool_delivered_texts.add(key)
+                    return json.dumps(
+                        {
+                            "status": "voice_failed",
+                            "caption_sent": True,
+                            "next": "The text was already delivered. Do not repeat it or retry voice this turn; continue only with new dialogue, or return empty text if complete.",
+                        }
+                    )
                 return f"Voice generation failed: {exc} Reply with the passage as ordinary text."
             except Exception as exc:
                 self.logger.error(
@@ -497,6 +539,7 @@ class SpeechDelivery:
                 if delivered:
                     return "Voice message sent; its text caption could not be delivered. Continue with ordinary text."
                 if caption_sent:
+                    state.tool_delivered_texts.add(key)
                     return json.dumps(
                         {
                             "status": "voice_failed",

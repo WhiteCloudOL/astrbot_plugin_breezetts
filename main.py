@@ -231,6 +231,7 @@ class BreezeTTS(Star):
             instruction = (
                 marker + "BreezeTTS 可通过工作台中的服务与音色配置合成并发送真实语音。"
                 "当前语音能力和发送结果以 breeze_tts 工具返回为准，旧对话中关于未配置语音的说法不代表当前状态。"
+                "调用语音工具前避免先输出相同正文，若已先发出文字，即便语音未成功也不要重复该文字。"
                 "请朗读自然的对话内容，成功发送后仅补充尚未发送的新内容。"
                 "发送结果是内部回执；保持角色对话，不回复发送状态或“（语音已发送）”之类的括号提示。"
             )
@@ -300,6 +301,24 @@ class BreezeTTS(Star):
                     )
                     if self.service.clean_text(text) != text
                 }
+            if (
+                resp.role == "assistant"
+                and not getattr(resp, "tools_call_name", None)
+                and not getattr(resp, "is_chunk", False)
+                and (
+                    not resp.result_chain
+                    or all(isinstance(part, Plain) for part in resp.result_chain.chain)
+                )
+                and self.speech.caption_key("".join(text for text, _ in state.plan))
+                in state.tool_delivered_texts
+            ):
+                self.logger.debug(
+                    "Breeze ignored repeated text from a completed speech tool."
+                )
+                state.plan = []
+                state.speech_inputs = {}
+                resp.completion_text = ""
+                return
             if resp.result_chain and any(
                 not isinstance(part, Plain) for part in resp.result_chain.chain
             ):
@@ -493,6 +512,8 @@ class BreezeTTS(Star):
             event: Event whose current message has finished delivery.
         """
         state = event.get_extra(TURN_KEY)
+        if state:
+            self.speech.remember_host_text(event, state)
         if state and state.audio_ids:
             identifiers, state.audio_ids = state.audio_ids, set()
             await self.service.release_audio(identifiers)
